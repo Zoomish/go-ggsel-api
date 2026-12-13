@@ -77,3 +77,40 @@ func TestAdvertisingAndChats(t *testing.T) {
 		t.Fatal("empty quote passed")
 	}
 }
+
+func TestSendBuyerChatMessage(t *testing.T) {
+	t.Parallel()
+	var body, key, locale string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		buf, _ := io.ReadAll(r.Body)
+		body = string(buf)
+		key = r.Header.Get("Idempotency-Key")
+		locale = r.Header.Get("locale")
+		if r.URL.Path != "/api_sellers/v2/chats/4/messages" || r.Method != http.MethodPost {
+			t.Errorf("%s %s", r.Method, r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Idempotent-Replayed", "true")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"data":{"id":8,"text":" hi ","author":"seller","is_read":null,"created_at":"2026-01-01T00:00:00Z","attachments":[{"id":1,"type":"image","url":"https://cdn.example/a","expires_at":"2026-01-01T01:00:00Z"}]}}`)
+	}))
+	t.Cleanup(srv.Close)
+	c := newTestClient(t, srv.URL, Options{APIKey: "k", Locale: "ru"})
+	text := " hi "
+	image := "data:image/png;base64,aGVsbG8="
+	idem := "msg-1"
+	sent, err := c.SendBuyerChatMessage(context.Background(), 4, BuyerChatPost{Text: &text, Image: &image, Key: &idem})
+	if err != nil || !sent.Replayed || sent.Message.ID != 8 || sent.Message.Text == nil || *sent.Message.Text != " hi " {
+		t.Fatalf("sent=%+v err=%v", sent, err)
+	}
+	if body != `{"text":" hi ","image":"data:image/png;base64,aGVsbG8="}` || key != "msg-1" || locale != "ru" {
+		t.Fatalf("body=%s key=%s locale=%s", body, key, locale)
+	}
+	if _, err := c.SendBuyerChatMessage(context.Background(), 4, BuyerChatPost{Text: Ptr("   ")}); err == nil {
+		t.Fatal("blank text passed")
+	}
+	long := strings.Repeat("я", 4001)
+	if _, err := c.SendBuyerChatMessage(context.Background(), 4, BuyerChatPost{Text: &long}); err == nil {
+		t.Fatal("long text passed")
+	}
+}

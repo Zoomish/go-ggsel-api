@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 )
 
 // ChatAuthor — кто написал сообщение.
@@ -276,4 +278,100 @@ func (c *Client) MarkChatRead(ctx context.Context, chatID int64, lastMessageID *
 		return ChatRead{}, err
 	}
 	return env.Data, nil
+}
+
+// BuyerChatPost — текст, картинка или оба. Пробельный текст считается пустым.
+// Image — data URI JPEG, PNG или WebP. Key — Idempotency-Key, 1–64 видимых ASCII.
+type BuyerChatPost struct {
+	Text  *string
+	Image *string
+	Key   *string
+}
+
+// SentBuyerChatMessage — созданное сообщение. Replayed значит повтор с тем же Idempotency-Key.
+type SentBuyerChatMessage struct {
+	Message  BuyerChatMessage
+	Replayed bool
+}
+
+// SendBuyerChatMessage отправляет сообщение в чат v2. Повтор POST не выполняется.
+// Чат уведомлений это отклоняет. Отправка не помечает входящие прочитанными.
+func (c *Client) SendBuyerChatMessage(ctx context.Context, chatID int64, post BuyerChatPost) (SentBuyerChatMessage, error) {
+	if err := requireID("send buyer chat message", chatID); err != nil {
+		return SentBuyerChatMessage{}, err
+	}
+	body, key, err := post.body()
+	if err != nil {
+		return SentBuyerChatMessage{}, err
+	}
+	header := c.localeHeader()
+	if key != "" {
+		header.Set("Idempotency-Key", key)
+	}
+	var replayed bool
+	var env struct {
+		Data BuyerChatMessage `json:"data"`
+	}
+	if err := c.do(ctx, call{
+		method: http.MethodPost,
+		path:   "/api_sellers/v2/chats/" + strconv.FormatInt(chatID, 10) + "/messages",
+		header: header,
+		body:   body,
+		dest:   &env,
+		auth:   authV2,
+		onSuccess: func(resp *http.Response) {
+			replayed = resp.Header.Get("Idempotent-Replayed") == "true"
+		},
+	}); err != nil {
+		return SentBuyerChatMessage{}, err
+	}
+	if env.Data.Attachments == nil {
+		env.Data.Attachments = []ChatAttachment{}
+	}
+	return SentBuyerChatMessage{Message: env.Data, Replayed: replayed}, nil
+}
+
+func (p BuyerChatPost) body() (any, string, error) {
+	var text, image string
+	if p.Text != nil {
+		text = *p.Text
+	}
+	if p.Image != nil {
+		image = *p.Image
+	}
+	if strings.TrimSpace(text) == "" && strings.TrimSpace(image) == "" {
+		return nil, "", fmt.Errorf("ggsel: send buyer chat message: text or image is required")
+	}
+	if strings.TrimSpace(text) != "" && utf8.RuneCountInString(text) > 4000 {
+		return nil, "", fmt.Errorf("ggsel: send buyer chat message: text is longer than 4000 characters")
+	}
+	payload := struct {
+		Text  *string `json:"text,omitempty"`
+		Image *string `json:"image,omitempty"`
+	}{}
+	if strings.TrimSpace(text) != "" {
+		payload.Text = &text
+	}
+	if strings.TrimSpace(image) != "" {
+		payload.Image = &image
+	}
+	if p.Key == nil {
+		return payload, "", nil
+	}
+	if !visibleASCIIKey(*p.Key) {
+		return nil, "", fmt.Errorf("ggsel: send buyer chat message: idempotency key must be 1-64 visible ascii characters")
+	}
+	return payload, *p.Key, nil
+}
+
+func visibleASCIIKey(key string) bool {
+	if key == "" || len(key) > 64 {
+		return false
+	}
+	for i := 0; i < len(key); i++ {
+		if key[i] < 0x20 || key[i] > 0x7e {
+			return false
+		}
+	}
+	return true
 }

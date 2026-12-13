@@ -33,6 +33,8 @@ type call struct {
 	auth      authMode
 	retry     bool
 	errorPath string
+	// onSuccess видит успешный ответ до разбора тела. Нужен заголовку Idempotent-Replayed.
+	onSuccess func(*http.Response)
 }
 
 func (c *Client) do(ctx context.Context, call call) error {
@@ -116,6 +118,9 @@ func (c *Client) do(ctx context.Context, call call) error {
 		if err := v1ResultError(call, payload); err != nil {
 			return err
 		}
+	}
+	if call.onSuccess != nil {
+		call.onSuccess(resp)
 	}
 	if call.dest == nil {
 		return nil
