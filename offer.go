@@ -41,7 +41,7 @@ const (
 	DeliveryManual Delivery = "manual"
 )
 
-// Currency — валюта цены оффера v2. В спецификации это RUB.
+// Currency — валюта цены оффера v2. Снимок больше не ограничивает её enum.
 type Currency string
 
 const (

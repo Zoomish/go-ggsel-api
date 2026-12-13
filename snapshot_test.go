@@ -68,7 +68,9 @@ func TestSnapshotEnumsMatchConstants(t *testing.T) {
 		}
 	}
 
-	assertEnum("currency", enumAt(t, create.object("currency")), []string{string(CurrencyRUB)})
+	if _, ok := create.object("currency")["enum"]; ok {
+		t.Fatal("offer currency gained an enum")
+	}
 	currency := CurrencyRUB
 	if err := (OfferWrite{Currency: &currency}).validate("test"); err != nil {
 		t.Fatal(err)

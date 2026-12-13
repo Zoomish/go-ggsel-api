@@ -129,12 +129,10 @@ func TestOfferWriteJSON(t *testing.T) {
 
 func TestOfferWriteRejectsEnums(t *testing.T) {
 	t.Parallel()
-	usd := Currency("USD")
 	badDelivery := Delivery("courier")
 	badType := NotificationType("sms")
 	badMethod := NotificationMethod("PUT")
 	tests := []OfferWrite{
-		{Currency: &usd},
 		{Delivery: &badDelivery},
 		{NotificationSettings: &NotificationSettingsWrite{Type: &badType}},
 		{NotificationSettings: &NotificationSettingsWrite{HTTPMethod: &badMethod}},

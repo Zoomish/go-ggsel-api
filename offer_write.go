@@ -91,9 +91,6 @@ func (c *Client) writeOffer(ctx context.Context, method, path, op string, body O
 }
 
 func (w OfferWrite) validate(op string) error {
-	if w.Currency != nil && *w.Currency != CurrencyRUB {
-		return fmt.Errorf("ggsel: %s: invalid currency %q", op, *w.Currency)
-	}
 	if w.Delivery != nil && !validDelivery(*w.Delivery) {
 		return fmt.Errorf("ggsel: %s: invalid delivery %q", op, *w.Delivery)
 	}

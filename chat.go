@@ -81,7 +81,8 @@ func (c *Client) ListChats(ctx context.Context, params ListChatsParams) (ChatPag
 	return page, nil
 }
 
-// ListMessages возвращает сообщения заказа. Успешный ответ — JSON-массив.
+// ListMessages возвращает сообщения заказа v1. Успешный ответ — JSON-массив.
+// В снимке метод устарел: замена — ListBuyerChatMessages. Дату отключения снимок не задаёт.
 func (c *Client) ListMessages(ctx context.Context, invoiceID int64, params ListMessagesParams) ([]Message, error) {
 	if invoiceID <= 0 {
 		return nil, fmt.Errorf("ggsel: list messages: id must be positive")
@@ -109,13 +110,41 @@ func (c *Client) ListMessages(ctx context.Context, invoiceID int64, params ListM
 	return items, nil
 }
 
-// SendMessage отправляет текст в чат заказа. Пустой текст в сеть не уходит.
+// ChatPost — текст, картинка или оба сразу.
+// Image — data URI JPEG, PNG или WebP. Пустой текст и пустая картинка в сеть не уходят.
+type ChatPost struct {
+	Message *string `json:"message,omitempty"`
+	Image   *string `json:"image,omitempty"`
+}
+
+// SendMessage отправляет текст в чат заказа v1. Пустой текст в сеть не уходит.
+// Список сообщений этого контура в снимке устарел: новые сообщения читает ListBuyerChatMessages.
 func (c *Client) SendMessage(ctx context.Context, invoiceID int64, text string) error {
+	return c.SendChatPost(ctx, invoiceID, ChatPost{Message: &text})
+}
+
+// SendChatPost отправляет текст, картинку или оба в чат заказа v1.
+func (c *Client) SendChatPost(ctx context.Context, invoiceID int64, post ChatPost) error {
 	if invoiceID <= 0 {
 		return fmt.Errorf("ggsel: send message: id must be positive")
 	}
-	if strings.TrimSpace(text) == "" {
-		return fmt.Errorf("ggsel: send message: text is required")
+	message := ""
+	if post.Message != nil {
+		message = strings.TrimSpace(*post.Message)
+	}
+	image := ""
+	if post.Image != nil {
+		image = strings.TrimSpace(*post.Image)
+	}
+	if message == "" && image == "" {
+		return fmt.Errorf("ggsel: send message: text or image is required")
+	}
+	body := ChatPost{}
+	if message != "" {
+		body.Message = &message
+	}
+	if image != "" {
+		body.Image = &image
 	}
 	q := url.Values{}
 	q.Set("id_i", strconv.FormatInt(invoiceID, 10))
@@ -123,9 +152,7 @@ func (c *Client) SendMessage(ctx context.Context, invoiceID int64, text string) 
 		method: http.MethodPost,
 		path:   "/api_sellers/api/debates/v2",
 		query:  q,
-		body: struct {
-			Message string `json:"message"`
-		}{Message: text},
-		auth: authV1,
+		body:   body,
+		auth:   authV1,
 	})
 }

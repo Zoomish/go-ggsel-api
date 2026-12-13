@@ -53,7 +53,7 @@ Only safe GET calls are retried. A 401, a failed `apilogin`, and any POST or PAT
 
 One client covers both contours. Method list: [pkg.go.dev](https://pkg.go.dev/github.com/Zoomish/go-ggsel-api).
 
-v2: offers, categories, options and variants, stock and variant keys, batch activate/pause/delete, async job status, and page walks that follow `HasNextPage`.
+v2: offers, categories, options and variants, stock and variant keys, batch activate/pause/delete, async job status, chats, advertising bids and templates, and page walks that follow `HasNextPage`.
 
 v1: signed login, orders, unique codes, chats, categories and products, the product card, seller goods, balance, receipts, bulk prices and that task's status, reviews, and last sales.
 

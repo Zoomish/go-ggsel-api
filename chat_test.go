@@ -140,6 +140,26 @@ func TestSendMessageRejectsEmpty(t *testing.T) {
 	if err := c.SendMessage(context.Background(), 4, "  "); err == nil {
 		t.Fatal("blank text was accepted")
 	}
+	image := "data:image/png;base64,aGVsbG8="
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api_sellers/api/apilogin" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"retval":0,"token":"tok","valid_thru":"2026-01-02T05:04:05Z"}`)
+			return
+		}
+		buf, _ := io.ReadAll(r.Body)
+		body = string(buf)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+	withImage := newV1Client(t, srv)
+	if err := withImage.SendChatPost(context.Background(), 4, ChatPost{Image: &image}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(body, "message") || !strings.Contains(body, `"image":"data:image/png;base64,aGVsbG8="`) {
+		t.Fatalf("body = %s", body)
+	}
 }
 
 func v1OKServer(t *testing.T, next http.HandlerFunc) *httptest.Server {
