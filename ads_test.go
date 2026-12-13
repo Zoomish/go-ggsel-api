@@ -55,6 +55,12 @@ func TestAdvertisingAndChats(t *testing.T) {
 	}); err != nil || !strings.Contains(bidBody, `"sum":1.5`) || strings.Contains(bidBody, "template_id") {
 		t.Fatalf("bids body=%s err=%v", bidBody, err)
 	}
+	if err := c.CreateAdBids(context.Background(), AdBidOrder{
+		OfferIDs: []int64{15},
+		Period:   AdBidPeriod{From: "2026-10-01", To: "2026-10-07"},
+	}); err == nil {
+		t.Fatal("bids without sum passed")
+	}
 	unread := true
 	page, err := c.ListBuyerChats(context.Background(), ListBuyerChatsParams{Unread: &unread})
 	if err != nil || len(page.Chats) != 1 || page.Chats[0].LastMessage == nil || page.Chats[0].LastMessage.Author != ChatAuthorBuyer || page.UnreadChats != 1 {

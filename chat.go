@@ -128,22 +128,21 @@ func (c *Client) SendChatPost(ctx context.Context, invoiceID int64, post ChatPos
 	if invoiceID <= 0 {
 		return fmt.Errorf("ggsel: send message: id must be positive")
 	}
-	message := ""
+	var message, image string
 	if post.Message != nil {
-		message = strings.TrimSpace(*post.Message)
+		message = *post.Message
 	}
-	image := ""
 	if post.Image != nil {
-		image = strings.TrimSpace(*post.Image)
+		image = *post.Image
 	}
-	if message == "" && image == "" {
+	if strings.TrimSpace(message) == "" && strings.TrimSpace(image) == "" {
 		return fmt.Errorf("ggsel: send message: text or image is required")
 	}
 	body := ChatPost{}
-	if message != "" {
+	if strings.TrimSpace(message) != "" {
 		body.Message = &message
 	}
-	if image != "" {
+	if strings.TrimSpace(image) != "" {
 		body.Image = &image
 	}
 	q := url.Values{}

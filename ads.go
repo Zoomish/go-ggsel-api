@@ -288,7 +288,7 @@ func (c *Client) CreateAdBids(ctx context.Context, order AdBidOrder) error {
 
 // DeleteAdTemplates удаляет шаблоны.
 func (c *Client) DeleteAdTemplates(ctx context.Context, ids []int64) error {
-	if err := requireIDs("delete ad templates", ids, 0); err != nil {
+	if err := requireIDs("delete ad templates", ids, 500); err != nil {
 		return err
 	}
 	var env struct {
@@ -435,7 +435,7 @@ func (c *Client) RemoveAdTemplateOffers(ctx context.Context, templateID int64, o
 	if err := requireID("remove ad template offers", templateID); err != nil {
 		return nil, err
 	}
-	if err := requireIDs("remove ad template offers", offerIDs, 0); err != nil {
+	if err := requireIDs("remove ad template offers", offerIDs, 500); err != nil {
 		return nil, err
 	}
 	var env struct {
@@ -516,7 +516,7 @@ func (c *Client) AddAdTemplateOffers(ctx context.Context, templateID int64, offe
 	if err := requireID("add ad template offers", templateID); err != nil {
 		return AdTemplateAdd{}, err
 	}
-	if err := requireIDs("add ad template offers", offerIDs, 0); err != nil {
+	if err := requireIDs("add ad template offers", offerIDs, 500); err != nil {
 		return AdTemplateAdd{}, err
 	}
 	var env struct {
@@ -601,8 +601,19 @@ func (o AdBidOrder) validate() error {
 	if o.Period.From == "" || o.Period.To == "" {
 		return fmt.Errorf("ggsel: create ad bids: period is required")
 	}
-	if len(o.OfferIDs) == 0 && o.TemplateID == nil {
+	hasOffers := len(o.OfferIDs) > 0
+	hasTemplate := o.TemplateID != nil
+	if hasOffers && hasTemplate {
+		return fmt.Errorf("ggsel: create ad bids: offer_ids and template_id are mutually exclusive")
+	}
+	if !hasOffers && !hasTemplate {
 		return fmt.Errorf("ggsel: create ad bids: offer_ids or template_id is required")
+	}
+	if hasOffers && o.Sum == nil {
+		return fmt.Errorf("ggsel: create ad bids: sum is required")
+	}
+	if len(o.OfferIDs) > 250 {
+		return fmt.Errorf("ggsel: create ad bids: at most 250 ids")
 	}
 	for _, id := range o.OfferIDs {
 		if id <= 0 {
@@ -618,6 +629,9 @@ func (o AdBidOrder) validate() error {
 func validateAdItems(op string, items []AdTemplateItemWrite) error {
 	if len(items) == 0 {
 		return fmt.Errorf("ggsel: %s: items are required", op)
+	}
+	if len(items) > 500 {
+		return fmt.Errorf("ggsel: %s: at most 500 items", op)
 	}
 	for _, item := range items {
 		if item.OfferID <= 0 {
