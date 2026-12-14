@@ -97,13 +97,13 @@ if ggsel.IsUnauthorized(err) {
 
 v2: офферы, категории, опции и варианты, склад и ключи вариантов, пакетные activate/pause/delete, статус async job, чаты, рекламные ставки и шаблоны, обход страниц по `HasNextPage`.
 
-v1: вход по подписи, заказ, уникальный код, чаты, категории и товары, карточка товара, товары продавца, баланс, чеки, массовые цены и статус этой задачи, отзывы, последние продажи.
+v1: вход по подписи, заказ, уникальный код, чаты, категории и товары, карточка товара, товары продавца, баланс, чеки, массовые цены и статус этой задачи, отзывы, последние продажи, чтение курса кабинета.
 
 В модуле нет XML `shop_search.asp`. Клиент не опрашивает job в цикле и не добавляет query `page` там, где его нет в снимке.
 
 ## Контракт
 
-Пути и поля взяты из публичной документации Seller API. Клиент на seller.ggsel.com за спецификацией не ходит. Оба снимка лежат в [testdata/seller-api-v1.openapi.json](testdata/seller-api-v1.openapi.json) и [testdata/seller-api-v2.openapi.json](testdata/seller-api-v2.openapi.json). Раз в месяц `go run ./cmd/docscheck` сравнивает их с сайтом.
+Пути и поля взяты из публичной документации Seller API. Клиент на seller.ggsel.com за спецификацией не ходит. Оба снимка лежат в [testdata/seller-api-v1.openapi.json](testdata/seller-api-v1.openapi.json) и [testdata/seller-api-v2.openapi.json](testdata/seller-api-v2.openapi.json). Раз в месяц `go run ./cmd/docscheck` сравнивает их с сайтом. Чтение курса кабинета взято не из этого снимка, а со страницы Digiseller «Exchange rates», и запрос идёт на `https://api.digiseller.com`, не на базу клиента. Страница описывает и изменение курса, клиент его не вызывает.
 
 ## Безопасность
 

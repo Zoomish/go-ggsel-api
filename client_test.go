@@ -401,7 +401,7 @@ func TestDoResponseTooLarge(t *testing.T) {
 func TestBuildURLKeepsPrefix(t *testing.T) {
 	t.Parallel()
 	c := &Client{baseURL: "https://seller.ggsel.com/extra"}
-	got, err := c.buildURL("/v", url.Values{"a": {"b"}})
+	got, err := c.buildURL("", "/v", url.Values{"a": {"b"}})
 	if err != nil {
 		t.Fatalf("buildURL: %v", err)
 	}

@@ -22,10 +22,12 @@ type APIError struct {
 	Errors     []APIErrorItem
 }
 
-// APIErrorItem — элемент errors[] контура v2.
+// APIErrorItem — элемент errors[].
+// У Seller API v2 заполнены Code и Entity. У курса Digiseller — Code и Message.
 type APIErrorItem struct {
-	Code   string
-	Entity *APIErrorEntity
+	Code    string
+	Message string
+	Entity  *APIErrorEntity
 }
 
 // APIErrorEntity — объект entity у ошибки v2.
@@ -103,14 +105,16 @@ func parseAPIError(method, path string, status int, body []byte) *APIError {
 		return out
 	}
 	out.RetVal = wire.RetVal
-	out.RetDesc = wire.RetDesc
+	if wire.RetDesc != nil {
+		out.RetDesc = *wire.RetDesc
+	}
 	out.Desc = wire.Desc
 	if len(wire.Errors) == 0 {
 		return out
 	}
 	out.Errors = make([]APIErrorItem, 0, len(wire.Errors))
 	for _, item := range wire.Errors {
-		next := APIErrorItem{Code: item.Code}
+		next := APIErrorItem{Code: item.Code, Message: item.Message}
 		if item.Entity != nil {
 			next.Entity = &APIErrorEntity{
 				ID:          item.Entity.ID,
@@ -124,12 +128,13 @@ func parseAPIError(method, path string, status int, body []byte) *APIError {
 }
 
 type wireError struct {
-	RetVal  *int   `json:"retval"`
-	RetDesc string `json:"retdesc"`
-	Desc    string `json:"desc"`
+	RetVal  *int    `json:"retval"`
+	RetDesc *string `json:"retdesc"`
+	Desc    string  `json:"desc"`
 	Errors  []struct {
-		Code   string `json:"code"`
-		Entity *struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+		Entity  *struct {
 			ID          *int64 `json:"id"`
 			Resource    string `json:"resource"`
 			Description string `json:"description"`

@@ -33,6 +33,8 @@ type call struct {
 	auth      authMode
 	retry     bool
 	errorPath string
+	// origin — схема и хост без пути. Пустое значение значит базу клиента.
+	origin string
 	// onSuccess видит успешный ответ до разбора тела. Нужен заголовку Idempotent-Replayed.
 	onSuccess func(*http.Response)
 }
@@ -60,7 +62,7 @@ func (c *Client) do(ctx context.Context, call call) error {
 	default:
 		return fmt.Errorf("ggsel: unknown auth mode %d", call.auth)
 	}
-	rawURL, err := c.buildURL(call.path, call.query)
+	rawURL, err := c.buildURL(call.origin, call.path, call.query)
 	if err != nil {
 		return err
 	}
@@ -169,8 +171,12 @@ func v1ResultError(call call, payload []byte) error {
 	return fmt.Errorf("ggsel: %w", parseAPIError(call.method, call.publicPath(), http.StatusOK, payload))
 }
 
-func (c *Client) buildURL(path string, query url.Values) (string, error) {
-	u, err := url.Parse(c.baseURL + path)
+func (c *Client) buildURL(origin, path string, query url.Values) (string, error) {
+	base := c.baseURL
+	if origin != "" {
+		base = strings.TrimRight(origin, "/")
+	}
+	u, err := url.Parse(base + path)
 	if err != nil {
 		return "", fmt.Errorf("ggsel: build url: %w", err)
 	}
